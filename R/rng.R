@@ -31,15 +31,6 @@
     x$to(device = device)
 }
 
-# State of the batch-order generator: the global generator state right after
-# torch_manual_seed(seed). The global generator is reseeded afterwards.
-.batch_rng_init <- function(seed) {
-    torch::torch_manual_seed(as.integer(seed))
-    state <- torch::torch_get_rng_state()
-    torch::torch_manual_seed(as.integer(seed))
-    state
-}
-
 # One epoch of 0-based sample indices with the draws of a torch DataLoader
 # with a RandomSampler: one int64 base-seed draw and two permutations. The
 # global generator state is left unchanged. Returns the permutation and the

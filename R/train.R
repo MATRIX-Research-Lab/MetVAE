@@ -30,12 +30,19 @@
     list(loss = running / num_batches, state = state)
 }
 
-# Trains the module 'm' on the preprocessed tensors 'pp'. The global torch
-# generator is reseeded with 'seed'; the batch order uses a separate stream
-# started from the same seed. Returns the loss of each epoch.
+# Trains the module 'm' on the preprocessed tensors 'pp'. Returns the loss of
+# each epoch.
+#
+# Training uses two random number streams, as in the Python package, where
+# the DataLoader draws the batch order from its own stream. The global torch
+# generator, seeded here by torch_manual_seed(), supplies the draws of the
+# model. The batch order is a second stream started from the same seed. R
+# torch draws permutations only from the global generator (torch_randperm()
+# has no generator argument), so the batch-order stream is kept as a saved
+# generator state and swapped in with torch_set_rng_state() for each epoch.
 .train_vae <- function(m, pp, settings, seed, verbose) {
     torch::torch_manual_seed(as.integer(seed))
-    batch_state <- .batch_rng_init(seed)
+    batch_state <- torch::torch_get_rng_state()
     params <- .vae_params(m)
     state <- .adamw_init(params)
     lrs <- .lr_schedule(settings$learning_rate, settings$max_epochs)

@@ -3,7 +3,8 @@
 # Validated abundance matrix (samples x features), covariate design, names,
 # zero counts, and a record of the filtering, in the order of the Python
 # package: covariate scaling on the full metadata, sample alignment, zero
-# filters, cleaning, then the design.
+# filters, cleaning, then the design. The table is realized as a dense
+# matrix after the zero filters.
 .metvae_input <- function(x, meta = NULL, assay_name = NULL,
                           features_as_rows = FALSE,
                           continuous_covariate_keys = NULL,
@@ -24,14 +25,14 @@
     ab <- .as_abundance(x, meta, assay_name, features_as_rows)
     .check_meta(ab$meta, cont_keys, cat_keys)
     meta <- .scale_continuous(ab$meta, cont_keys)
-    data <- ab$data
-    meta <- .align_meta(data, meta)
-    n0 <- nrow(data)
-    d0 <- ncol(data)
+    meta <- .align_meta(dimnames(ab$data)[[ab$sample_dim]], meta)
+    n0 <- dim(ab$data)[ab$sample_dim]
+    d0 <- dim(ab$data)[3L - ab$sample_dim]
     .inform(verbose, "Start: samples=", n0, ", features=", d0)
 
-    data <- .zero_filter(data, feature_zero_threshold, sample_zero_threshold,
-                         verbose)
+    data <- .zero_filter(ab$data, ab$sample_dim, feature_zero_threshold,
+                         sample_zero_threshold, verbose)
+    data <- .realize_abundance(data, ab$sample_dim)
     .inform(verbose, "After zero filtering: samples=", nrow(data),
             ", features=", ncol(data))
     data <- .clean_abundance(data, verbose)
@@ -40,7 +41,8 @@
             ncol(data))
     .check_dimensions(data)
 
-    design <- .covariate_design(.align_meta(data, meta), cont_keys, cat_keys)
+    design <- .covariate_design(.align_meta(rownames(data), meta),
+                                cont_keys, cat_keys)
     list(data = data, design = design,
          sample_names = rownames(data), feature_names = colnames(data),
          confound_names = colnames(design),

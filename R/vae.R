@@ -16,12 +16,11 @@
 # Linear layers with activations between them.
 .mlp <- function(in_dim, hidden_dims, out_dim, activation) {
     dims <- c(in_dim, hidden_dims)
-    layers <- list()
-    for (i in seq_len(length(dims) - 1L)) {
-        layers <- c(layers, list(torch::nn_linear(dims[i], dims[i + 1L]),
-                                 .activation(activation)))
-    }
-    layers <- c(layers, list(torch::nn_linear(dims[length(dims)], out_dim)))
+    hidden <- lapply(seq_len(length(dims) - 1L), function(i) {
+        list(torch::nn_linear(dims[i], dims[i + 1L]), .activation(activation))
+    })
+    layers <- c(unlist(hidden, recursive = FALSE),
+                list(torch::nn_linear(dims[length(dims)], out_dim)))
     do.call(torch::nn_sequential, layers)
 }
 

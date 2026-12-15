@@ -99,6 +99,7 @@ metvae <- function(x, meta = NULL, assay_name = NULL,
                                settings$model$latent_dim,
                            hidden_dims = settings$model$hidden_dims,
                            activation = settings$model$activation)
+    # Seeds the draws of the initial weights of the module.
     torch::torch_manual_seed(settings$seed)
     pp <- .clr_preprocess(input)
     m <- .vae_module(d, settings$model$latent_dim, settings$model$hidden_dims,

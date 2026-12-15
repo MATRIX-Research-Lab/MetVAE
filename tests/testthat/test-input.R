@@ -31,6 +31,31 @@ test_that("a SummarizedExperiment gives the same data as the matrix", {
     expect_error(prep(se, assay_name = "counts"), "abundance")
 })
 
+test_that("DelayedArray and sparse assays give the same input as a matrix", {
+    skip_if_not_installed("DelayedArray")
+    x <- toy_abundance(n = 10L, d = 6L)
+    x[1:4, 3] <- 0
+    x[5, 4] <- NA
+    x[2, c(1, 2, 5)] <- 0
+    meta <- toy_meta(10L)
+    args <- list(continuous_covariate_keys = "age",
+                 categorical_covariate_keys = "batch",
+                 feature_zero_threshold = 0.3, sample_zero_threshold = 0.4)
+    ref <- do.call(prep, c(list(x, meta = meta), args))
+    assays <- list(DelayedArray::DelayedArray(t(x)),
+                   methods::as(t(x), "CsparseMatrix"))
+    for (a in assays) {
+        se <- SummarizedExperiment::SummarizedExperiment(
+            assays = list(abundance = a), colData = meta)
+        out <- do.call(prep, c(list(se), args))
+        expect_identical(out$data, ref$data)
+        expect_identical(out$design, ref$design)
+        expect_identical(out$preprocess, ref$preprocess)
+    }
+    expect_false("f3" %in% ref$feature_names)
+    expect_false("s2" %in% ref$sample_names)
+})
+
 test_that("unnamed input receives default names and duplicates fail", {
     x <- unname(toy_abundance())
     out <- prep(x)

@@ -2,8 +2,8 @@ Package: MetVAE
 Type: Package
 Title: Sparse Correlation Networks for Untargeted Metabolomics Data with a
     Variational Autoencoder
-Version: 0.99.0
-Date: 2026-11-20
+Version: 0.99.1
+Date: 2026-12-08
 Authors@R:
     person(given = "Huang", family = "Lin",
         email = "huanglinfrederick@gmail.com", role = c("aut", "cre"),
@@ -19,8 +19,10 @@ Description: Estimates a sparse correlation network among metabolites from
 License: MIT + file LICENSE
 Depends: R (>= 4.6.0)
 Imports:
+    BiocGenerics,
     igraph,
     Matrix,
+    MatrixGenerics,
     methods,
     stats,
     utils,
@@ -29,6 +31,7 @@ Imports:
     torch (>= 0.16.0)
 Suggests:
     BiocStyle,
+    DelayedArray,
     knitr,
     rmarkdown,
     testthat (>= 3.0.0)

@@ -1,16 +1,17 @@
 # Zero filters, cleaning of the abundance values, and the covariate design.
 
 # Drops features, then samples, whose proportion of zeros exceeds the
-# thresholds. Missing values count as zeros.
-.zero_filter <- function(data, feature_zero_threshold, sample_zero_threshold,
-                         verbose) {
-    is_zero <- is.na(data) | data == 0
+# thresholds. Missing values count as zeros. The proportions are computed
+# with MatrixGenerics, so a DelayedArray table is processed block by block
+# and returned unrealized.
+.zero_filter <- function(data, sample_dim, feature_zero_threshold,
+                         sample_zero_threshold, verbose) {
+    feature_dim <- 3L - sample_dim
     if (!is.null(feature_zero_threshold)) {
-        drop <- colMeans(is_zero) > feature_zero_threshold
+        drop <- .zero_prop(data, feature_dim) > feature_zero_threshold
         thr <- sprintf("%.2f", feature_zero_threshold)
         if (any(drop)) {
-            data <- data[, !drop, drop = FALSE]
-            is_zero <- is_zero[, !drop, drop = FALSE]
+            data <- .subset_dim(data, feature_dim, !drop)
             .inform(verbose, "Filtered features: removed ", sum(drop),
                     " with zero proportion > ", thr)
         } else {
@@ -19,10 +20,10 @@
         }
     }
     if (!is.null(sample_zero_threshold)) {
-        drop <- rowMeans(is_zero) > sample_zero_threshold
+        drop <- .zero_prop(data, sample_dim) > sample_zero_threshold
         thr <- sprintf("%.2f", sample_zero_threshold)
         if (any(drop)) {
-            data <- data[!drop, , drop = FALSE]
+            data <- .subset_dim(data, sample_dim, !drop)
             .inform(verbose, "Filtered samples: removed ", sum(drop),
                     " with zero proportion > ", thr)
         } else {
@@ -34,6 +35,25 @@
                 "provided)")
     }
     data
+}
+
+# Proportion of zero or missing values of each row (dim = 1) or column
+# (dim = 2).
+.zero_prop <- function(data, dim) {
+    nonzero <- data != 0
+    if (dim == 1L) {
+        n <- ncol(data)
+        count <- MatrixGenerics::rowSums(nonzero, na.rm = TRUE)
+    } else {
+        n <- nrow(data)
+        count <- MatrixGenerics::colSums(nonzero, na.rm = TRUE)
+    }
+    (n - count) / n
+}
+
+# Rows (dim = 1) or columns (dim = 2) of 'data' selected by 'keep'.
+.subset_dim <- function(data, dim, keep) {
+    if (dim == 1L) data[keep, , drop = FALSE] else data[, keep, drop = FALSE]
 }
 
 # Sets missing values to zero and negative values to zero (with a warning),
@@ -88,19 +108,17 @@
     if (is.null(meta) || (is.null(cont_keys) && is.null(cat_keys))) {
         return(NULL)
     }
-    parts <- list()
-    for (key in cont_keys) {
+    cont <- lapply(cont_keys, function(key) {
         v <- as.numeric(meta[[key]])
         if (anyNA(v)) {
             stop("The continuous covariate '", key, "' has missing values.",
                  call. = FALSE)
         }
-        parts[[key]] <- matrix(v, ncol = 1L, dimnames = list(NULL, key))
-    }
-    for (key in cat_keys) {
-        parts[[key]] <- .dummy_columns(meta[[key]], key)
-    }
-    design <- do.call(cbind, unname(parts))
+        matrix(v, ncol = 1L, dimnames = list(NULL, key))
+    })
+    categ <- lapply(cat_keys,
+                    function(key) .dummy_columns(meta[[key]], key))
+    design <- do.call(cbind, c(cont, categ))
     if (anyDuplicated(colnames(design))) {
         stop("Covariate columns have duplicated names after encoding: ",
              .head_list(unique(colnames(design)[duplicated(

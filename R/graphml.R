@@ -36,29 +36,35 @@ export_graphml <- function(x, cutoffs = 0.7, output_dir = NULL,
     edges <- .upper_edges(.square_matrix(x))
     cutoffs <- sort(unique(as.numeric(cutoffs[cutoffs > 0])),
                     decreasing = TRUE)
-    graphs <- list()
+    labels <- paste0("Correlation_cutoff", formatC(cutoffs, format = "g"))
+    graphs <- lapply(seq_along(cutoffs), function(k) {
+        .cutoff_graph(edges, cutoffs[k], labels[k])
+    })
+    names(graphs) <- labels
+    graphs <- Filter(Negate(is.null), graphs)
     if (!is.null(output_dir)) {
         dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
-    }
-    for (cutoff in cutoffs) {
-        sub <- edges[abs(edges$correlation) >= cutoff, , drop = FALSE]
-        if (nrow(sub) == 0L) {
-            next
-        }
-        label <- paste0("Correlation_cutoff", formatC(cutoff, format = "g"))
-        sub$weight <- sub$correlation
-        sub$EdgeScore <- sub$correlation
-        sub$EdgeType <- label
-        sub$id <- label
-        g <- igraph::graph_from_data_frame(sub, directed = FALSE)
-        graphs[[label]] <- g
-        if (!is.null(output_dir)) {
-            path <- file.path(output_dir, paste0(
-                file_prefix, formatC(cutoff, format = "g"), ".graphml"))
-            igraph::write_graph(g, path, format = "graphml")
-        }
+        kept <- labels %in% names(graphs)
+        paths <- file.path(output_dir, paste0(
+            file_prefix, formatC(cutoffs[kept], format = "g"), ".graphml"))
+        invisible(Map(igraph::write_graph, graphs, paths[seq_along(graphs)],
+                      MoreArgs = list(format = "graphml")))
     }
     graphs
+}
+
+# Network of the edges with absolute correlation at least 'cutoff', with the
+# edge attributes of export_graphml(); NULL when no edge remains.
+.cutoff_graph <- function(edges, cutoff, label) {
+    sub <- edges[abs(edges$correlation) >= cutoff, , drop = FALSE]
+    if (nrow(sub) == 0L) {
+        return(NULL)
+    }
+    sub$weight <- sub$correlation
+    sub$EdgeScore <- sub$correlation
+    sub$EdgeType <- label
+    sub$id <- label
+    igraph::graph_from_data_frame(sub, directed = FALSE)
 }
 
 # Square numeric matrix with names from the accepted inputs.

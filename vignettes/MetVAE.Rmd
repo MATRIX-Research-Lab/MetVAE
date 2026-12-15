@@ -53,7 +53,7 @@ BiocManager::install("MetVAE")
 torch::install_torch()
 ```
 
-```{r load}
+```{r load, message = FALSE}
 library(MetVAE)
 ```
 
@@ -94,7 +94,7 @@ MetVAE accepts a `SummarizedExperiment` with metabolites in rows and samples
 in columns, or a matrix or data.frame with samples in rows. Here we store
 the data in a `SummarizedExperiment` with the metadata in `colData`.
 
-```{r se}
+```{r se, message = FALSE}
 library(SummarizedExperiment)
 se <- SummarizedExperiment(assays = list(abundance = t(abundance)),
                            colData = meta)
@@ -130,6 +130,46 @@ plot(fit$train_loss, type = "l", log = "y", xlab = "Epoch",
      ylab = "Training loss")
 ```
 
+## Choosing `feature_zero_threshold`
+
+`metvae()` removes the metabolites whose proportion of zeros over all
+samples exceeds `feature_zero_threshold` (default 0.3). The model treats each
+zero as a value below the detection limit of the metabolite, and the
+distribution below the limit is estimated from the observed values. The
+default retains the metabolites with at least 70 percent of their values
+observed.
+
+The threshold applies to all samples pooled. It therefore also removes
+metabolites whose zeros reflect absence in one group. In a study of 50 cases
+and 50 controls, a metabolite detected in every case and in no control has a
+zero proportion of 0.5 and is removed. Its zeros indicate absence in the
+controls rather than values below the detection limit, so the left-censoring
+model does not describe them. The association of such a metabolite with the
+group is a difference in detection frequency, which is assessed by a test
+such as Fisher's exact test and reported alongside the network.
+
+The zero proportions within groups identify these metabolites before
+fitting. The function below returns the metabolites that the filter removes
+although their zero proportion is at most `max_within` in some group; here
+the batch plays the role of the group.
+
+```{r zero-by-group}
+removed_but_detected <- function(y, group, threshold = 0.3,
+                                 max_within = 0.1) {
+    within <- vapply(split(seq_len(nrow(y)), group),
+                     function(i) colMeans(y[i, , drop = FALSE] == 0),
+                     numeric(ncol(y)))
+    removed <- colMeans(y == 0) > threshold
+    colnames(y)[removed & apply(within, 1, min) <= max_within]
+}
+removed_but_detected(abundance, meta$batch)
+```
+
+In the simulated data no metabolite is removed, because every zero proportion
+equals 0.3. When the zeros are plausibly values below the detection limit, a
+larger threshold, or `feature_zero_threshold = NULL`, retains more
+metabolites, and a larger share of their values is imputed.
+
 # Estimating correlations
 
 `get_corr()` imputes the zeros 100 times, computes the correlation matrix of
@@ -147,6 +187,13 @@ fit$corr$estimate[1:5, 1:5]
 # Sparsification
 
 ## Fisher z-tests
+
+`sparse_by_p()` tests each correlation $r$ with the Fisher z-statistic
+$\operatorname{atanh}(r)\sqrt{n - 3}$, where $n$ is the number of samples.
+The two-sided p-values are adjusted for multiplicity by `p_adj_method`
+(Benjamini-Hochberg by default). Correlations whose adjusted p-value exceeds
+`cutoff` are set to zero. The result contains the estimate, the p-values,
+the adjusted p-values, and the sparse estimate.
 
 ```{r p}
 res_p <- sparse_by_p(fit, p_adj_method = "fdr_bh", cutoff = 0.05)
@@ -175,6 +222,11 @@ head(res_sec$scores_by_rho)
 
 ## Comparison with the simulated truth
 
+The simulated correlation matrix gives the true network. For each sparse
+estimate, the function below computes the true positive rate (TPR), the
+false positive rate (FPR), and the false discovery rate (FDR) of its nonzero
+entries.
+
 ```{r truth}
 edge_summary <- function(est, truth) {
     lt <- lower.tri(truth)
@@ -191,15 +243,25 @@ round(rbind(p_value = edge_summary(res_p$sparse_estimate, sim$cor_matrix),
 
 `export_graphml()` returns one `igraph` network per cutoff and, with
 `output_dir`, writes GraphML files that Cytoscape opens through
-File > Import > Network from File.
+File > Import > Network from File. The network below contains the
+correlations of absolute value at least 0.5. Edge width is proportional to
+the absolute correlation, and edge color gives its sign.
 
-```{r network, fig.width = 6, fig.height = 5}
+```{r network, fig.width = 6, fig.height = 6}
 graphs <- export_graphml(res_p, cutoffs = 0.5)
 g <- graphs[[1]]
 g
-plot(g, vertex.size = 6, vertex.label.cex = 0.6,
-     edge.color = ifelse(igraph::E(g)$correlation > 0, "firebrick",
-                         "steelblue"))
+set.seed(1)
+layout <- igraph::layout_with_fr(g, weights = NA)
+r <- igraph::E(g)$correlation
+par(mar = c(0, 0, 0, 0))
+plot(g, layout = layout, vertex.size = 18, vertex.color = "grey92",
+     vertex.frame.color = "grey40", vertex.label.cex = 1,
+     vertex.label.color = "black", vertex.label.family = "sans",
+     edge.width = 1 + 4 * abs(r),
+     edge.color = ifelse(r > 0, "firebrick", "steelblue"))
+legend("bottomleft", legend = c("Positive", "Negative"),
+       col = c("firebrick", "steelblue"), lwd = 3, bty = "n")
 ```
 
 An edge list for a spreadsheet:
