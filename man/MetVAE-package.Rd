@@ -21,8 +21,8 @@ downloaded once by running \code{torch::install_torch()}.
 \references{
 Lin H, Zhang L, Lotfi A, Jarmusch A, Lee I, Kim A, Morton JT, Aksenov A.
 Protocol for constructing correlation-based molecular networks from
-large-scale untargeted metabolomics data. bioRxiv (2026).
-\doi{10.1101/2025.04.26.649581}
+large-scale untargeted metabolomics data. STAR Protocols 7(4):104956
+(2026). \doi{10.1016/j.xpro.2026.104956}
 
 Cui Y, Leng C, Sun D. Sparse estimation of high-dimensional correlation
 matrices. Computational Statistics and Data Analysis 93 (2016) 390-403.

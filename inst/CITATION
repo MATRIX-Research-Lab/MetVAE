@@ -7,13 +7,15 @@ bibentry(
                person("Iris", "Lee"), person("Adam", "Kim"),
                person(c("James", "T."), "Morton"),
                person("Alexander", "Aksenov")),
-    journal = "bioRxiv",
+    journal = "STAR Protocols",
     year = "2026",
-    doi = "10.1101/2025.04.26.649581",
-    note = "PMCID: PMC13131467",
+    volume = "7",
+    number = "4",
+    pages = "104956",
+    doi = "10.1016/j.xpro.2026.104956",
     textVersion = paste(
         "Lin H, Zhang L, Lotfi A, Jarmusch A, Lee I, Kim A, Morton JT,",
         "Aksenov A (2026). Protocol for constructing correlation-based",
         "molecular networks from large-scale untargeted metabolomics data.",
-        "bioRxiv. doi:10.1101/2025.04.26.649581")
+        "STAR Protocols 7(4):104956. doi:10.1016/j.xpro.2026.104956")
 )

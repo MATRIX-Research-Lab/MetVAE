@@ -323,8 +323,8 @@ If you use MetVAE, please cite:
 
 Lin H, Zhang L, Lotfi A, Jarmusch A, Lee I, Kim A, Morton JT, Aksenov A
 (2026). Protocol for constructing correlation-based molecular networks from
-large-scale untargeted metabolomics data. bioRxiv.
-https://doi.org/10.1101/2025.04.26.649581
+large-scale untargeted metabolomics data. STAR Protocols
+7(4):104956. https://doi.org/10.1016/j.xpro.2026.104956
 
 `citation("MetVAE")` prints the BibTeX entry.
 
